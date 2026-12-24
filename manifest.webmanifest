@@ -1,0 +1,26 @@
+{
+  "name": "change｜專案交接檔案總管",
+  "short_name": "專案交接",
+  "description": "跨專案交接文檔與歷史日誌檔案總管儀表板",
+  "start_url": "/change/",
+  "scope": "/change/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1117",
+  "theme_color": "#161b22",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
