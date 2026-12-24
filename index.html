@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>change｜專案交接檔案總管</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-2: #f0f3f6;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --text-muted: #59636e;
+      --accent: #0969da;
+      --accent-soft: rgba(9, 105, 218, 0.1);
+      --folder: #d29922;
+      --file-md: #0969da;
+      --success: #1a7f37;
+      --shadow: 0 1px 3px rgba(31, 35, 40, 0.08);
+      --radius: 10px;
+      --sidebar-w: 300px;
+      --header-h: 58px;
+      --mono: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #21262d;
+      --border: #30363d;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-soft: rgba(88, 166, 255, 0.14);
+      --folder: #e3b341;
+      --file-md: #58a6ff;
+      --success: #3fb950;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    header {
+      height: var(--header-h);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      background: var(--surface-2);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover { background: var(--surface-2); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { opacity: 0.9; background: var(--accent); }
+    .btn-icon { padding: 6px 8px; }
+
+    .mobile-menu-btn { display: none; }
+
+    /* Main Layout */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* Sidebar */
+    aside {
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex-shrink: 0;
+    }
+
+    .sidebar-search {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 8px 10px 8px 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%238b949e' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: 10px center;
+    }
+
+    .search-input:focus { border-color: var(--accent); }
+
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+
+    .nav-section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 8px 8px 6px;
+    }
+
+    .tree-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tree-item:hover { background: var(--surface-2); }
+    .tree-item.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .tree-children {
+      padding-left: 16px;
+      border-left: 1px solid var(--border);
+      margin-left: 13px;
+    }
+
+    .tree-children.collapsed { display: none; }
+
+    .chevron {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      transition: transform 0.15s;
+      color: var(--text-muted);
+    }
+
+    .chevron.open { transform: rotate(90deg); }
+
+    .icon-folder { color: var(--folder); flex-shrink: 0; }
+    .icon-file { color: var(--text-muted); flex-shrink: 0; }
+    .icon-md { color: var(--file-md); flex-shrink: 0; }
+
+    .item-count {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    /* Main Content */
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 28px 48px;
+      min-width: 0;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    /* Section Header */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 20px 0 12px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    /* Project Cards */
+    .projects-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    .project-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+
+    .project-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .project-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .project-name {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .project-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .project-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: auto;
+    }
+
+    /* Commits List */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .commit-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .commit-row:last-child { border-bottom: none; }
+
+    .commit-msg {
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .commit-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .sha-link {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent);
+      text-decoration: none;
+      background: var(--accent-soft);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    /* File Viewer */
+    .viewer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .breadcrumbs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 13px;
+      font-family: var(--mono);
+    }
+
+    .breadcrumbs a {
+      color: var(--accent);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .breadcrumbs a:hover { text-decoration: underline; }
+    .breadcrumbs span.sep { color: var(--text-muted); }
+
+    .viewer-body {
+      padding: 24px 28px;
+      background: var(--surface);
+    }
+
+    /* Markdown Prose */
+    .markdown-body {
+      line-height: 1.7;
+      font-size: 15px;
+      word-wrap: break-word;
+    }
+
+    .markdown-body h1, .markdown-body h2, .markdown-body h3 {
+      margin-top: 22px;
+      margin-bottom: 12px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .markdown-body h1 {
+      font-size: 24px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-top: 0;
+    }
+
+    .markdown-body h2 {
+      font-size: 18px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .markdown-body code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--surface-2);
+    }
+
+    .markdown-body pre {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      overflow-x: auto;
+    }
+
+    .markdown-body pre code {
+      background: transparent;
+      padding: 0;
+      font-size: 13px;
+    }
+
+    .markdown-body blockquote {
+      margin: 12px 0;
+      padding: 6px 14px;
+      border-left: 4px solid var(--accent);
+      background: var(--surface-2);
+      color: var(--text-muted);
+      border-radius: 0 6px 6px 0;
+    }
+
+    .markdown-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 14px;
+    }
+
+    .markdown-body th, .markdown-body td {
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      text-align: left;
+    }
+
+    .markdown-body th { background: var(--surface-2); }
+    .markdown-body a { color: var(--accent); }
+    .markdown-body ul, .markdown-body ol { padding-left: 22px; }
+    .markdown-body li { margin: 4px 0; }
+
+    .raw-code {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--text);
+      color: var(--bg);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 900px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .mobile-menu-btn { display: inline-flex; }
+      aside {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 30;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: 4px 0 20px rgba(0, 0, 0, 0.25);
+      }
+      aside.open { transform: translateX(0); }
+      main { padding: 16px; }
+      .viewer-body { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <button class="btn btn-icon mobile-menu-btn" id="menuToggle" title="開啟檔案總管">☰</button>
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"/>
+        </svg>
+      </div>
+      <span class="brand-title" id="homeBtn">change 專案交接檔案總管</span>
+      <span class="badge" id="branchBadge">main</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="refreshBtn" title="重新同步遠端檔案">↻ 重新整理</button>
+      <button class="btn btn-icon" id="themeBtn" title="切換深淺主題">🌓</button>
+      <a class="btn" href="https://github.com/hcvs6305000/change" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside id="sidebar">
+      <div class="sidebar-search">
+        <input class="search-input" id="searchInput" type="search" placeholder="搜尋專案或檔案..." />
+      </div>
+      <div class="sidebar-scroll">
+        <div class="tree-item active" id="overviewNav">
+          <span>📊</span>
+          <span>總覽儀表板</span>
+        </div>
+
+        <div class="nav-section-title">
+          <span>專案捷徑</span>
+          <span id="projectCountBadge">0</span>
+        </div>
+        <div id="projectsSidebar"></div>
+
+        <div class="nav-section-title" style="margin-top: 10px;">
+          <span>檔案總管</span>
+          <span id="fileCountBadge">0</span>
+        </div>
+        <div id="fileTree"></div>
+      </div>
+    </aside>
+
+    <main id="mainPane">
+      <div class="container" id="contentRoot">
+        <div class="empty-state">正在同步 hcvs6305000/change 檔案結構...</div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const OWNER = "hcvs6305000";
+    const REPO = "change";
+    const BRANCH = "main";
+
+    const state = {
+      files: [],
+      projects: [],
+      commits: [],
+      currentPath: null,
+      rawMode: false,
+      rawContent: "",
+      searchQuery: "",
+      collapsedDirs: new Set()
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2000);
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem("change-theme");
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = saved || (prefersDark ? "dark" : "light");
+    }
+
+    $("themeBtn").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem("change-theme", next);
+    });
+
+    $("menuToggle").addEventListener("click", () => {
+      $("sidebar").classList.toggle("open");
+    });
+
+    function closeMobileSidebar() {
+      $("sidebar").classList.remove("open");
+    }
+
+    function formatSize(bytes) {
+      if (bytes == null) return "";
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      return d.toLocaleString("zh-TW", {
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function buildProjects(files) {
+      const map = new Map();
+      for (const f of files) {
+        if (!f.path.startsWith("projects/")) continue;
+        const parts = f.path.split("/");
+        if (parts.length < 3) continue;
+        const name = parts[1];
+        if (!map.has(name)) {
+          map.set(name, { name, handover: null, logs: [], otherFiles: [] });
+        }
+        const p = map.get(name);
+        if (f.path === `projects/${name}/HANDOVER.md`) {
+          p.handover = f.path;
+        } else if (parts[2] === "logs" && f.path.endsWith(".md")) {
+          p.logs.push(f.path);
+        } else {
+          p.otherFiles.push(f.path);
+        }
+      }
+      for (const p of map.values()) {
+        p.logs.sort().reverse();
+      }
+      return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    function buildTree(files) {
+      const root = { name: REPO, path: "", type: "tree", children: new Map() };
+      for (const f of files) {
+        if (f.path === ".nojekyll") continue;
+        const parts = f.path.split("/");
+        let cur = root;
+        let acc = "";
+        parts.forEach((part, idx) => {
+          acc = acc ? `${acc}/${part}` : part;
+          const isFile = idx === parts.length - 1;
+          if (!cur.children.has(part)) {
+            cur.children.set(part, {
+              name: part,
+              path: acc,
+              type: isFile ? "blob" : "tree",
+              size: isFile ? f.size : null,
+              children: new Map()
+            });
+          }
+          cur = cur.children.get(part);
+        });
+      }
+      return root;
+    }
+
+    function renderProjectsSidebar() {
+      const q = state.searchQuery.toLowerCase();
+      const filtered = state.projects.filter((p) => p.name.toLowerCase().includes(q));
+      $("projectCountBadge").textContent = state.projects.length;
+
+      if (!filtered.length) {
+        $("projectsSidebar").innerHTML = `<div style="padding:6px 10px;font-size:12px;color:var(--text-muted)">尚無專案交接記錄</div>`;
+        return;
+      }
+
+      $("projectsSidebar").innerHTML = filtered.map((p) => {
+        const target = p.handover || p.logs[0] || p.otherFiles[0] || "";
+        const isActive = state.currentPath && state.currentPath.startsWith(`projects/${p.name}/`);
+        return `
+          <div class="tree-item ${isActive ? "active" : ""}" data-open="${escapeHtml(target)}">
+            <span>📁</span>
+            <span style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.name)}</span>
+            <span class="item-count">${p.logs.length}</span>
+          </div>
+        `;
+      }).join("");
+
+      $("projectsSidebar").querySelectorAll("[data-open]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const path = el.getAttribute("data-open");
+          if (path) openFile(path);
+          closeMobileSidebar();
+        });
+      });
+    }
+
+    function renderTreeNode(node) {
+      const entries = Array.from(node.children.values()).sort((a, b) => {
+        if (a.type !== b.type) return a.type === "tree" ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+
+      const q = state.searchQuery.toLowerCase();
+      let html = "";
+
+      for (const item of entries) {
+        if (item.type === "tree") {
+          const childHtml = renderTreeNode(item);
+          if (q && !childHtml && !item.name.toLowerCase().includes(q)) continue;
+          const collapsed = !q && state.collapsedDirs.has(item.path);
+          html += `
+            <div>
+              <div class="tree-item" data-dir="${escapeHtml(item.path)}">
+                <svg class="chevron ${collapsed ? "" : "open"}" viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+                </svg>
+                <svg class="icon-folder" width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"/>
+                </svg>
+                <span style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(item.name)}</span>
+              </div>
+              <div class="tree-children ${collapsed ? "collapsed" : ""}">${childHtml}</div>
+            </div>
+          `;
+        } else {
+          if (q && !item.path.toLowerCase().includes(q)) continue;
+          const isMd = item.name.toLowerCase().endsWith(".md");
+          const active = state.currentPath === item.path;
+          html += `
+            <div class="tree-item ${active ? "active" : ""}" data-file="${escapeHtml(item.path)}" title="${escapeHtml(item.path)}">
+              <span style="width:14px;flex-shrink:0"></span>
+              <svg class="${isMd ? "icon-md" : "icon-file"}" width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/>
+              </svg>
+              <span style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(item.name)}</span>
+            </div>
+          `;
+        }
+      }
+      return html;
+    }
+
+    function renderSidebarTree() {
+      const visibleFiles = state.files.filter((f) => f.path !== ".nojekyll");
+      $("fileCountBadge").textContent = visibleFiles.length;
+      const tree = buildTree(visibleFiles);
+      const html = renderTreeNode(tree);
+      $("fileTree").innerHTML = html || `<div style="padding:8px;font-size:12px;color:var(--text-muted)">找不到符合的檔案</div>`;
+
+      $("fileTree").querySelectorAll("[data-dir]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const dir = el.getAttribute("data-dir");
+          if (state.collapsedDirs.has(dir)) state.collapsedDirs.delete(dir);
+          else state.collapsedDirs.add(dir);
+          renderSidebarTree();
+        });
+      });
+
+      $("fileTree").querySelectorAll("[data-file]").forEach((el) => {
+        el.addEventListener("click", () => {
+          openFile(el.getAttribute("data-file"));
+          closeMobileSidebar();
+        });
+      });
+
+      $("overviewNav").classList.toggle("active", !state.currentPath);
+    }
+
+    function renderOverview() {
+      state.currentPath = null;
+      if (location.hash) history.replaceState(null, "", location.pathname);
+      renderProjectsSidebar();
+      renderSidebarTree();
+
+      const handoverCount = state.files.filter((f) => f.path.endsWith("/HANDOVER.md")).length;
+      const logCount = state.files.filter((f) => /\/logs\/.*\.md$/.test(f.path)).length;
+      const visibleCount = state.files.filter((f) => f.path !== ".nojekyll").length;
+
+      const projectCardsHtml = state.projects.length
+        ? state.projects.map((p) => `
+            <div class="project-card">
+              <div class="project-card-head">
+                <div class="project-name">📁 ${escapeHtml(p.name)}</div>
+                <span class="badge">${p.logs.length} 筆日誌</span>
+              </div>
+              <div class="project-meta">
+                ${p.logs[0] ? `最新日誌：${escapeHtml(p.logs[0].split("/").pop())}` : "尚無日誌記錄"}
+              </div>
+              <div class="project-actions">
+                ${p.handover ? `<button class="btn btn-primary" data-open="${escapeHtml(p.handover)}">開啟 HANDOVER.md</button>` : ""}
+                ${p.logs[0] ? `<button class="btn" data-open="${escapeHtml(p.logs[0])}">最新日誌</button>` : ""}
+              </div>
+            </div>
+          `).join("")
+        : `<div class="card"><div class="empty-state">目前 <code>projects/</code> 下還沒有專案交接文檔。<br/>下次在任何專案說「交接」後，重新整理這裡就會自動出現！</div></div>`;
+
+      const commitsHtml = state.commits.length
+        ? state.commits.map((c) => `
+            <div class="commit-row">
+              <div class="commit-msg" title="${escapeHtml(c.commit.message)}">${escapeHtml(c.commit.message.split("\n")[0])}</div>
+              <div class="commit-meta">
+                <span>${formatDate(c.commit.author?.date)}</span>
+                <a class="sha-link" href="${c.html_url}" target="_blank" rel="noopener">${c.sha.slice(0, 7)}</a>
+              </div>
+            </div>
+          `).join("")
+        : `<div class="empty-state">尚無提交記錄</div>`;
+
+      $("contentRoot").innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">同步專案數</div>
+            <div class="stat-value">${state.projects.length}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">交接文檔 (HANDOVER)</div>
+            <div class="stat-value">${handoverCount}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">歷史交接日誌</div>
+            <div class="stat-value">${logCount}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Repo 總檔案數</div>
+            <div class="stat-value">${visibleCount}</div>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2>專案交接總覽</h2>
+          <button class="btn" data-open="README.md">查看 README.md</button>
+        </div>
+        <div class="projects-grid">${projectCardsHtml}</div>
+
+        <div class="section-header">
+          <h2>最近同步記錄</h2>
+        </div>
+        <div class="card">${commitsHtml}</div>
+      `;
+
+      $("contentRoot").querySelectorAll("[data-open]").forEach((el) => {
+        el.addEventListener("click", () => openFile(el.getAttribute("data-open")));
+      });
+    }
+
+    function resolveRelativePath(baseFile, relPath) {
+      const baseParts = baseFile.split("/").slice(0, -1);
+      for (const part of relPath.split("/")) {
+        if (!part || part === ".") continue;
+        if (part === "..") baseParts.pop();
+        else baseParts.push(part);
+      }
+      return baseParts.join("/");
+    }
+
+    async function openFile(path) {
+      state.currentPath = path;
+      state.rawMode = false;
+      history.replaceState(null, "", `#file=${encodeURIComponent(path)}`);
+      renderProjectsSidebar();
+      renderSidebarTree();
+
+      $("contentRoot").innerHTML = `<div class="card"><div class="empty-state">正在載入 <code>${escapeHtml(path)}</code>...</div></div>`;
+
+      try {
+        const rawUrl = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${path.split("/").map(encodeURIComponent).join("/")}?t=${Date.now()}`;
+        const res = await fetch(rawUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        state.rawContent = await res.text();
+        renderFileViewer();
+      } catch (err) {
+        $("contentRoot").innerHTML = `
+          <div class="card">
+            <div class="empty-state">
+              無法載入檔案 <code>${escapeHtml(path)}</code>（${escapeHtml(err.message)}）
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderFileViewer() {
+      const path = state.currentPath;
+      const fileMeta = state.files.find((f) => f.path === path);
+      const isMd = path.toLowerCase().endsWith(".md");
+      const parts = path.split("/");
+      const ghUrl = `https://github.com/${OWNER}/${REPO}/blob/${BRANCH}/${path}`;
+
+      const crumbs = [
+        `<a id="crumbHome">${REPO}</a>`,
+        ...parts.map((p, idx) => idx === parts.length - 1 ? `<strong>${escapeHtml(p)}</strong>` : `<span>${escapeHtml(p)}</span>`)
+      ].join(`<span class="sep">/</span>`);
+
+      let bodyHtml = "";
+      if (isMd && !state.rawMode && window.marked) {
+        const rendered = marked.parse(state.rawContent, { gfm: true, breaks: false });
+        const clean = window.DOMPurify ? DOMPurify.sanitize(rendered) : rendered;
+        bodyHtml = `<article class="markdown-body">${clean}</article>`;
+      } else {
+        bodyHtml = `<pre class="raw-code">${escapeHtml(state.rawContent)}</pre>`;
+      }
+
+      $("contentRoot").innerHTML = `
+        <div class="card">
+          <div class="viewer-toolbar">
+            <div class="breadcrumbs">${crumbs}</div>
+            <div class="header-actions">
+              ${fileMeta?.size != null ? `<span class="badge">${formatSize(fileMeta.size)}</span>` : ""}
+              ${isMd ? `<button class="btn" id="toggleRawBtn">${state.rawMode ? "切換預覽" : "原始碼"}</button>` : ""}
+              <button class="btn" id="copyBtn">複製內容</button>
+              <a class="btn" href="${ghUrl}" target="_blank" rel="noopener">GitHub ↗</a>
+            </div>
+          </div>
+          <div class="viewer-body">${bodyHtml}</div>
+        </div>
+      `;
+
+      $("crumbHome").addEventListener("click", renderOverview);
+
+      if ($("toggleRawBtn")) {
+        $("toggleRawBtn").addEventListener("click", () => {
+          state.rawMode = !state.rawMode;
+          renderFileViewer();
+        });
+      }
+
+      $("copyBtn").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(state.rawContent);
+          showToast("已複製檔案內容");
+        } catch {
+          showToast("複製失敗");
+        }
+      });
+
+      // Intercept relative file links inside Markdown
+      $("contentRoot").querySelectorAll(".markdown-body a").forEach((a) => {
+        const href = a.getAttribute("href");
+        if (!href || href.startsWith("http://") || href.startsWith("https://") || href.startsWith("#")) return;
+        const resolved = resolveRelativePath(path, href);
+        if (state.files.some((f) => f.path === resolved)) {
+          a.addEventListener("click", (e) => {
+            e.preventDefault();
+            openFile(resolved);
+          });
+        }
+      });
+    }
+
+    async function loadRepo() {
+      try {
+        const [treeRes, commitsRes] = await Promise.all([
+          fetch(`https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${BRANCH}?recursive=1`),
+          fetch(`https://api.github.com/repos/${OWNER}/${REPO}/commits?per_page=8`)
+        ]);
+
+        if (!treeRes.ok) throw new Error(`GitHub API 錯誤 (HTTP ${treeRes.status})`);
+        const treeData = await treeRes.json();
+        state.files = (treeData.tree || []).filter((item) => item.type === "blob");
+        state.projects = buildProjects(state.files);
+        state.commits = commitsRes.ok ? await commitsRes.json() : [];
+
+        const hashMatch = location.hash.match(/^#file=(.+)$/);
+        if (hashMatch) {
+          const target = decodeURIComponent(hashMatch[1]);
+          if (state.files.some((f) => f.path === target)) {
+            openFile(target);
+            return;
+          }
+        }
+        renderOverview();
+      } catch (err) {
+        $("contentRoot").innerHTML = `
+          <div class="card">
+            <div class="empty-state">
+              載入失敗：${escapeHtml(err.message)}<br/><br/>
+              <button class="btn" onclick="loadRepo()">重試</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    $("searchInput").addEventListener("input", (e) => {
+      state.searchQuery = e.target.value.trim();
+      renderProjectsSidebar();
+      renderSidebarTree();
+    });
+
+    $("overviewNav").addEventListener("click", () => {
+      renderOverview();
+      closeMobileSidebar();
+    });
+
+    $("homeBtn").addEventListener("click", renderOverview);
+
+    $("refreshBtn").addEventListener("click", async () => {
+      showToast("正在重新同步...");
+      await loadRepo();
+      showToast("同步完成");
+    });
+
+    initTheme();
+    loadRepo();
+  </script>
+</body>
+</html>
